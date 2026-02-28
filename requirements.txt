@@ -1,0 +1,7 @@
+tensorflow
+numpy<2
+mne
+wandb
+scikit-learn
+pandas
+matplotlib
