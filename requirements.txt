@@ -1,7 +1,10 @@
-tensorflow
+tensorflow==2.15.0
 numpy<2
-mne
-wandb
-scikit-learn
-pandas
-matplotlib
+scipy>=1.10,<1.14
+pandas>=2.0,<2.4
+scikit-learn>=1.3,<1.6
+mne>=1.5,<1.8
+matplotlib>=3.7,<3.11
+wandb>=0.16,<0.20
+modal>=0.64,<1.0
+h5py>=3.10,<3.15

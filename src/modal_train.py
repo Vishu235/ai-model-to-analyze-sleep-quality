@@ -55,6 +55,39 @@ def train_remote():
     print("Starting Training on Modal T4 GPU...")
     train_model(config)
 
+@app.function(
+    image=image,
+    volumes={"/data": data_volume},
+    gpu="T4",
+    timeout=1800,
+    secrets=[modal.Secret.from_name("wandb-secret")]
+)
+def export_clean_model():
+    import os
+    os.environ["IS_MODAL"] = "True"
+
+    import wandb
+    import tensorflow as tf
+
+    print("Initializing WandB...")
+    run = wandb.init(project="sleep-edf-5class")
+
+    print("Downloading model artifact...")
+    artifact = run.use_artifact(
+        "vishal-bglr-pes-university/sleep-edf-5class/run_7l5s41bb_model:v3",
+        type="model"
+    )
+    artifact_dir = artifact.download()
+
+    model_path = os.path.join(artifact_dir, "sleep_best_ckpt.keras")
+
+    print("Loading full model...")
+    model = tf.keras.models.load_model(model_path, compile=False)
+
+    print("Saving clean version...")
+    model.save("/data/final_model_clean.h5", include_optimizer=False)
+    print("Model saved to /data/final_model_clean.h5")
+
 @app.local_entrypoint()
 def main():
     download_data_remote.remote()

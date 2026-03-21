@@ -4,10 +4,11 @@ import wandb
 from wandb.integration.keras import WandbMetricsLogger, WandbModelCheckpoint 
 from sklearn.model_selection import GroupKFold
 from sklearn.utils.class_weight import compute_class_weight
+from sklearn.metrics import f1_score, cohen_kappa_score
 from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
 
 from load_data import load_all_subjects_epochs
-from dl_data import prepare_cnn_lstm_data
+from dl_data import prepare_cnn_lstm_data_by_subject
 from dl_model import build_cnn_lstm
 
 def train_model(config=None):
@@ -18,12 +19,15 @@ def train_model(config=None):
     print(f"Loading epochs...")
     epochs_data, subject_ids = load_all_subjects_epochs(max_subjects=cfg.max_subjects)
 
-    print("preparing sequences..")
-    X, y = prepare_cnn_lstm_data(epochs_data, seq_len=cfg.seq_len)
-    
-    groups = subject_ids[cfg.seq_len:] 
-    if len(groups) > len(X): groups = groups[:len(X)]
-    elif len(groups) < len(X): groups = subject_ids[:len(X)]
+    print("preparing subject-safe sequences...")
+    X, y, groups = prepare_cnn_lstm_data_by_subject(
+        epochs_data,
+        subject_ids,
+        seq_len=cfg.seq_len,
+    )
+
+    if len(X) == 0:
+        raise RuntimeError("No training sequences produced. Check data loading and seq_len.")
 
     gkf = GroupKFold(n_splits=5) 
     train_idx, test_idx = next(gkf.split(X, y, groups))
@@ -55,8 +59,24 @@ def train_model(config=None):
         callbacks=callbacks
     )
 
-    loss, acc = model.evaluate(X_te, y_te)
-    wandb.log({"test_accuracy": acc})
+    loss, acc = model.evaluate(X_te, y_te, verbose=0)
+    y_pred = model.predict(X_te, verbose=0).argmax(axis=1)
+
+    macro_f1 = f1_score(y_te, y_pred, average="macro", zero_division=0)
+    kappa = cohen_kappa_score(y_te, y_pred)
+
+    wandb.log(
+        {
+            "test_loss": float(loss),
+            "test_accuracy": float(acc),
+            "test_macro_f1": float(macro_f1),
+            "test_kappa": float(kappa),
+        }
+    )
+
+    print(f"Test Accuracy: {acc:.4f}")
+    print(f"Macro F1: {macro_f1:.4f}")
+    print(f"Cohen Kappa: {kappa:.4f}")
     
     run.finish()
     return acc
