@@ -1,5 +1,6 @@
 # Virtual environments
 .venv/
+.venv_py39/
 venv/
 venv39/
 
@@ -22,3 +23,6 @@ data/
 
 # WandB
 wandb/
+
+# Inference outputs
+inference/outputs/
